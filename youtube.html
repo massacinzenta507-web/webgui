@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>YouTube VIP System</title>
+    <style>
+        :root { --yt-red: #ff0000; --gold: #d4af37; --vip-bg: #fffcf0; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #f0f2f5; margin: 0; padding: 20px; }
+        .container { max-width: 650px; margin: auto; background: white; padding: 25px; border-radius: 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); }
+        
+        /* Badges */
+        .badge-vip { background: var(--gold); color: white; padding: 2px 8px; border-radius: 4px; font-size: 10px; font-weight: bold; margin-left: 5px; }
+        .badge-admin { background: black; color: white; padding: 2px 8px; border-radius: 4px; font-size: 10px; font-weight: bold; margin-left: 5px; }
+
+        /* Card de Assinatura */
+        .membership-card { background: var(--vip-bg); border: 2px solid var(--gold); padding: 15px; border-radius: 12px; margin: 15px 0; display: flex; justify-content: space-between; align-items: center; }
+        .price-tag { font-size: 20px; font-weight: bold; color: #28a745; }
+
+        /* Estilo Geral */
+        input { width: 100%; padding: 12px; margin: 8px 0; border: 1px solid #ddd; border-radius: 10px; box-sizing: border-box; }
+        button { cursor: pointer; border: none; border-radius: 10px; font-weight: bold; transition: 0.3s; }
+        .btn-main { background: #065fd4; color: white; width: 100%; padding: 12px; margin-top: 10px; }
+        .btn-vip { background: var(--gold); color: white; padding: 10px; width: 100%; margin-top: 10px; }
+
+        #admin-panel { display: none; background: #ffebeb; border: 2px dashed red; padding: 15px; border-radius: 12px; margin-top: 20px; }
+        .video-card { background: white; border: 1px solid #eee; padding: 15px; margin-top: 10px; border-radius: 12px; display: flex; justify-content: space-between; }
+        .vip-video { border: 2px solid var(--gold); background: #fffdf5; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1 style="color: var(--yt-red); text-align: center;">YouTube <span style="color: #333; font-size: 0.5em;">PREMIUM</span></h1>
+
+    <div id="login-box">
+        <input type="text" id="user" placeholder="Nome de usuário">
+        <input type="password" id="pass" placeholder="Senha">
+        <button class="btn-main" onclick="entrar()">Entrar / Registrar</button>
+    </div>
+
+    <div id="app" style="display: none;">
+        <div style="display: flex; justify-content: space-between;">
+            <div id="user-info" style="font-size: 18px;"></div>
+            <button onclick="location.reload()" style="background: #ccc; padding: 5px 10px;">Sair</button>
+        </div>
+
+        <div class="membership-card">
+            <div>
+                <h4 style="margin: 0;">Plano Mensal</h4>
+                <small id="membership-status">Status: Processando...</small>
+            </div>
+            <div class="price-tag" id="price-display">R$ 29,90</div>
+        </div>
+
+        <div id="admin-panel">
+            <h4 style="margin: 0; color: red;">🛠 PAINEL MESTRE</h4>
+            <button onclick="addInscritos()" style="background: red; color: white; padding: 5px 10px; margin-top: 5px;">+1M Inscritos</button>
+            <button onclick="alert('Usuários Banidos!')" style="background: #333; color: white; padding: 5px 10px;">Banir Geral</button>
+        </div>
+
+        <div style="margin-top: 20px;">
+            <h3>Publicar Vídeo</h3>
+            <input type="text" id="vid-title" placeholder="Título do vídeo">
+            <button class="btn-main" id="publish-btn" onclick="postar()">Publicar</button>
+            <button class="btn-vip" id="vip-btn" style="display: none;" onclick="postar(true)">🌟 Publicar como VIP (Destaque)</button>
+        </div>
+
+        <hr>
+        <h3>Feed de Vídeos</h3>
+        <div id="feed"></div>
+    </div>
+</div>
+
+<script>
+    let userLogado = "";
+    let ehVip = false;
+
+    // Banco de Dados Simulado
+    let db = JSON.parse(localStorage.getItem('yt_vip_db')) || {
+        adminSubs: 0,
+        videos: []
+    };
+
+    function salvar() { localStorage.setItem('yt_vip_db', JSON.stringify(db)); }
+
+    function entrar() {
+        const u = document.getElementById('user').value;
+        const p = document.getElementById('pass').value;
+
+        if (!u) return alert("Digite o usuário");
+
+        userLogado = u;
+        document.getElementById('login-box').style.display = 'none';
+        document.getElementById('app').style.display = 'block';
+
+        const info = document.getElementById('user-info');
+        const price = document.getElementById('price-display');
+        const status = document.getElementById('membership-status');
+
+        if (u === "admin" && p === "123") {
+            // Lógica do Admin
+            info.innerHTML = `Mestre: <b>${u}</b> <span class="badge-admin">STAFF</span>`;
+            price.innerText = "R$ 0,00"; // Admin não paga nada
+            status.innerText = "Status: Plano Vitalício (Dev)";
+            ehVip = true; 
+            document.getElementById('admin-panel').style.display = 'block';
+            document.getElementById('vip-btn').style.display = 'block';
+        } else {
+            // Lógica Usuário Comum
+            info.innerHTML = `Usuário: <b>${u}</b>`;
+            price.innerText = "R$ 29,90";
+            status.innerText = "Status: Aguardando Pagamento";
+            ehVip = false;
+        }
+        renderFeed();
+    }
+
+    function postar(impulsionado = false) {
+        const t = document.getElementById('vid-title').value;
+        if (!t) return;
+
+        db.videos.unshift({
+            titulo: t,
+            autor: userLogado,
+            vip: impulsionado,
+            id: Math.random().toString(36).substr(2, 5).toUpperCase()
+        });
+
+        salvar();
+        document.getElementById('vid-title').value = "";
+        renderFeed();
+    }
+
+    function renderFeed() {
+        const feed = document.getElementById('feed');
+        feed.innerHTML = "";
+
+        db.videos.forEach(v => {
+            const isVip = v.vip ? 'vip-video' : '';
+            const badge = v.autor === 'admin' ? '<span class="badge-admin">ADMIN</span>' : (v.vip ? '<span class="badge-vip">VIP</span>' : '');
+            
+            feed.innerHTML += `
+                <div class="video-card ${isVip}">
+                    <div>
+                        <small style="color: #999">ID: ${v.id}</small><br>
+                        <strong>${v.titulo}</strong><br>
+                        <small>Canal: ${v.autor} ${badge}</small>
+                    </div>
+                    ${userLogado === 'admin' ? `<button onclick="remover('${v.id}')" style="color:red; background:none; border:1px solid red; height:30px;">X</button>` : ''}
+                </div>
+            `;
+        });
+    }
+
+    function remover(id) {
+        db.videos = db.videos.filter(v => v.id !== id);
+        salvar();
+        renderFeed();
+    }
+
+    function addInscritos() {
+        db.adminSubs += 1000000;
+        alert("Inscritos do Admin aumentados!");
+        salvar();
+    }
+</script>
+
+</body>
+</html>
